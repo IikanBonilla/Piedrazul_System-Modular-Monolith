@@ -65,8 +65,15 @@ export class AuthService {
       .set('client_id', KEYCLOAK_CLIENT_ID)
       .set('username', payload.username)
       .set('password', payload.password);
-
-    return this.http.post<KeycloakTokenResponse>(keycloakTokenUrl(), body).pipe(
+  
+    
+    const headers = new HttpHeaders({
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'ngrok-skip-browser-warning': 'true'
+    });
+  
+    
+    return this.http.post<KeycloakTokenResponse>(keycloakTokenUrl(), body, { headers }).pipe(
       catchError((error: unknown) => throwError(() => this.asLoginError(error))),
       switchMap((token) =>
         this.http.get<SessionProfile>(`${API_BASE_URL}/auth/me`, {
