@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpParams, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map, switchMap, tap, throwError } from 'rxjs';
 import { API_BASE_URL } from '../api/api-config';
 import { KEYCLOAK_CLIENT_ID, keycloakTokenUrl } from './keycloak.config';
@@ -59,33 +59,26 @@ export class AuthService {
 
   constructor(private http: HttpClient) {}
 
-  login(payload: LoginPayload): Observable<SessionUser> {
+    login(payload: LoginPayload): Observable<SessionUser> {
     const body = new HttpParams()
       .set('grant_type', 'password')
       .set('client_id', KEYCLOAK_CLIENT_ID)
       .set('username', payload.username)
       .set('password', payload.password);
-  
-    
-    const headers = new HttpHeaders({
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'ngrok-skip-browser-warning': 'true'
-    });
-  
-    
-    return this.http.post<KeycloakTokenResponse>(keycloakTokenUrl(), body, { headers }).pipe(
-      catchError((error: unknown) => throwError(() => this.asLoginError(error))),
-      switchMap((token) =>
-        this.http.get<SessionProfile>(`${API_BASE_URL}/auth/me`, {
-          headers: { Authorization: `Bearer ${token.access_token}` }
-        }).pipe(
-          map((profile) => this.toSession(token, profile))
-        )
-      ),
-      tap((session) => this.persist(session))
-    );
-  }
 
+      return this.http.post<KeycloakTokenResponse>(keycloakTokenUrl(), body).pipe(
+        catchError((error: unknown) => throwError(() => this.asLoginError(error))),
+        switchMap((token) =>
+          this.http.get<SessionProfile>(`${API_BASE_URL}/auth/me`, {
+            headers: { Authorization: `Bearer ${token.access_token}` }
+          }).pipe(
+            map((profile) => this.toSession(token, profile))
+          )
+        ),
+        tap((session) => this.persist(session))
+      );
+    }
+  
   register(payload: RegisterPayload): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${API_BASE_URL}/auth/register`, payload);
   }
