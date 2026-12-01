@@ -52,7 +52,7 @@ npm start
 ```
 
 - App: http://localhost:4200
-- Swagger: http://localhost:8080/swagger-ui.html
+- Swagger (apagado por defecto; para usarlo en local arrancar con la variable `SWAGGER_ENABLED=true`): http://localhost:8080/swagger-ui.html
 - Keycloak: http://localhost:8081 (admin / admin)
 
 ## Autenticacion con Keycloak (RNF1)

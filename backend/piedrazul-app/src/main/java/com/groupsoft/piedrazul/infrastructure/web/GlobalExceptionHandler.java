@@ -20,6 +20,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -130,6 +131,11 @@ public class GlobalExceptionHandler implements AuthenticationEntryPoint, AccessD
                 "No se pudo guardar porque algunos datos ya están registrados.",
                 Map.of()
         );
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NoResourceFoundException ex) {
+        return body(HttpStatus.NOT_FOUND, "NOT_FOUND", "Recurso no encontrado.", Map.of());
     }
 
     @ExceptionHandler(Exception.class)
