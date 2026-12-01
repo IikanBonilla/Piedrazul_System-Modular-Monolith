@@ -1,5 +1,8 @@
-// El navegador pide el token al mismo origen. ng serve lo reenvía a Keycloak.
-export const KEYCLOAK_BASE_URL = '';
+import { environment } from '../../../environments/environment';
+
+// En desarrollo (environment.keycloakUrl = '') usa el proxy de ng serve.
+// En producción usará la URL real de Keycloak.
+export const KEYCLOAK_BASE_URL = environment.keycloakUrl;
 export const KEYCLOAK_REALM = 'piedrazul';
 export const KEYCLOAK_CLIENT_ID = 'piedrazul-web';
 

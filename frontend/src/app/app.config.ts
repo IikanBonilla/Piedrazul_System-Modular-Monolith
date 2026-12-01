@@ -5,7 +5,6 @@ import { registerLocaleData } from '@angular/common';
 import localeEs from '@angular/common/locales/es';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
-
 registerLocaleData(localeEs);
 
 export const appConfig: ApplicationConfig = {
