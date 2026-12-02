@@ -22,6 +22,8 @@ import com.groupsoft.piedrazul.infrastructure.web.DoctorController;
 import com.groupsoft.piedrazul.infrastructure.web.DoctorSchedulingConfigController;
 import com.groupsoft.piedrazul.infrastructure.web.PatientRegistrationController;
 import com.groupsoft.piedrazul.user.application.dto.SessionProfile;
+import com.groupsoft.piedrazul.user.application.dto.UpdateProfileRequest;
+import com.groupsoft.piedrazul.user.application.usecase.UpdateOwnProfileUseCase;
 import com.groupsoft.piedrazul.user.domain.model.Role;
 import com.groupsoft.piedrazul.user.domain.model.User;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -104,6 +107,9 @@ class SecurityAuthorizationTest {
 
     @MockBean
     private CurrentSessionService currentSessionService;
+
+    @MockBean
+    private UpdateOwnProfileUseCase updateOwnProfileUseCase;
 
     @Test
     void missingTokenIsUnauthorized() throws Exception {
@@ -201,6 +207,48 @@ class SecurityAuthorizationTest {
     }
 
     @Test
+    void patchProfileWithoutTokenIsUnauthorized() throws Exception {
+        mockMvc.perform(patch("/api/v1/auth/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Ana Ruiz\",\"email\":\"ana@example.com\",\"phone\":\"3001112233\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    @Test
+    void everyAuthenticatedRoleCanUpdateItsOwnProfile() throws Exception {
+        for (String role : List.of("PATIENT", "DOCTOR", "SCHEDULER", "ADMINISTRATOR")) {
+            when(jwtDecoder.decode(role)).thenReturn(token(role));
+            when(currentSessionService.profile(any())).thenReturn(session(role));
+
+            mockMvc.perform(patch("/api/v1/auth/me")
+                            .header("Authorization", "Bearer " + role)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"fullName\":\"Ana Ruiz\",\"email\":\"ana@example.com\",\"phone\":\"3001112233\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username").value(role.toLowerCase()))
+                    .andExpect(jsonPath("$.role").value(role));
+        }
+    }
+
+    @Test
+    void extraProfileFieldsDoNotChangeTheAccount() throws Exception {
+        when(jwtDecoder.decode("patient")).thenReturn(token("PATIENT"));
+        when(currentSessionService.profile(any())).thenReturn(patientSession());
+
+        mockMvc.perform(patch("/api/v1/auth/me")
+                        .header("Authorization", "Bearer patient")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Ana Ruiz\",\"email\":\"ana@example.com\",\"phone\":\"3001112233\","
+                                + "\"username\":\"intruso\",\"role\":\"ADMINISTRATOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("patient"))
+                .andExpect(jsonPath("$.role").value("PATIENT"));
+
+        verify(updateOwnProfileUseCase).execute(eq("patient"), org.mockito.ArgumentMatchers.argThat(this::onlyProfileFields));
+    }
+
+    @Test
     void registrationStaysPublic() throws Exception {
         when(registerAccountService.register(any())).thenReturn(User.builder()
                 .id(3L)
@@ -218,6 +266,17 @@ class SecurityAuthorizationTest {
                         .contentType("application/json")
                         .content("{}"))
                 .andExpect(status().isCreated());
+    }
+
+    private boolean onlyProfileFields(UpdateProfileRequest request) {
+        return request != null
+                && "Ana Ruiz".equals(request.fullName())
+                && "ana@example.com".equals(request.email())
+                && "3001112233".equals(request.phone());
+    }
+
+    private SessionProfile session(String role) {
+        return new SessionProfile(0L, 10L, role.toLowerCase(), "Ana Ruiz", role, null, "ana@example.com", "3001112233");
     }
 
     private SessionProfile patientSession() {
