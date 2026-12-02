@@ -23,6 +23,12 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface UpdateProfilePayload {
+  fullName: string;
+  email: string;
+  phone: string;
+}
+
 export interface RegisterPayload {
   fullName: string;
   username: string;
@@ -81,6 +87,35 @@ export class AuthService {
   
   register(payload: RegisterPayload): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${API_BASE_URL}/auth/register`, payload);
+  }
+
+  updateProfile(payload: UpdateProfilePayload): Observable<SessionUser> {
+    const current = this.session();
+    if (!current?.token) {
+      return throwError(() => new HttpErrorResponse({
+        status: 401,
+        error: { code: 'UNAUTHORIZED', message: 'Debes iniciar sesión.' }
+      }));
+    }
+
+    return this.http.patch<SessionProfile>(`${API_BASE_URL}/auth/me`, {
+      fullName: payload.fullName,
+      email: payload.email,
+      phone: payload.phone
+    }, {
+      headers: { Authorization: `Bearer ${current.token}` }
+    }).pipe(
+      map((profile) => {
+        const updated: SessionUser = {
+          ...current,
+          fullName: profile.fullName,
+          email: profile.email,
+          phone: profile.phone
+        };
+        this.persist(updated);
+        return updated;
+      })
+    );
   }
 
   logout(): void {
