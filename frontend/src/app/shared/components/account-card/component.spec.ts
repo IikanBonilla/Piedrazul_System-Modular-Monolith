@@ -111,4 +111,24 @@ describe('AccountCardComponent', () => {
     expect(component.session()?.fullName).toBe('Ana Ruiz');
     expect(component.session()?.token).toBe('token-demo');
   });
+
+  it('enables Save only when the phone has exactly 10 digits (boundary 9 / 10 / 11)', () => {
+    const fixture = TestBed.createComponent(AccountCardComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.startEdit();
+    fixture.detectChanges();
+
+    const saveDisabled = (phone: string): boolean => {
+      component.form.controls.phone.setValue(phone);
+      component.form.controls.phone.markAsTouched();
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('button[type="submit"]').disabled as boolean;
+    };
+
+    expect(saveDisabled('300987654')).toBe(true);    // 9 dígitos: rechazado
+    expect(saveDisabled('3009876543')).toBe(false);  // 10 dígitos: aceptado
+    expect(saveDisabled('30098765432')).toBe(true);  // 11 dígitos: rechazado
+    httpMock.expectNone('/api/v1/auth/me');
+  });
 });

@@ -76,3 +76,34 @@ test('E2E-3: agendar una cita y cancelarla con justificación', async ({ page })
   // Ya no queda ninguna cita activa en esa fecha y hora.
   await expect(filasActivas).toHaveCount(0);
 });
+
+test('E2E-4: un cambio en «Mi cuenta» sobrevive a recargar la página', async ({ page }) => {
+  await iniciarSesion(page);
+  await page.goto('/paciente');
+
+  const telefonoVisible = page.locator('div:has(> dt:text-is("Teléfono")) > dd');
+  const original = (await telefonoVisible.innerText()).trim();
+
+  // Teléfono de prueba: 10 dígitos que empiezan por 3 y distinto del actual.
+  let nuevo = `3000${String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0')}`;
+  if (nuevo === original) nuevo = '3000000001';
+
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.locator('#account-phone').fill(nuevo);
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText('Datos actualizados.')).toBeVisible();
+  await expect(telefonoVisible).toHaveText(nuevo);
+
+  // Persistencia: tras recargar, el dato viene del servidor y sigue siendo el nuevo.
+  await page.reload();
+  await expect(page).toHaveURL(/\/paciente/);
+  await expect(telefonoVisible).toHaveText(nuevo);
+
+  // Se restaura el teléfono original para no ensuciar los datos de prueba.
+  if (/^3\d{9}$/.test(original)) {
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    await page.locator('#account-phone').fill(original);
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(telefonoVisible).toHaveText(original);
+  }
+});
